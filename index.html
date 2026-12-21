@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pioneer Bus | رحلات الجامعة</title>
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="shortcut icon" type="image/png" href="favicon.png">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+    <!-- شريط التنقل العلوي المودرن -->
+    <nav class="navbar">
+        <div class="nav-inner">
+            <div class="nav-links">
+                <button class="nav-btn active" data-page="home" onclick="navigateTo('home')">🏠 الرئيسية</button>
+                <button class="nav-btn" data-page="booking" onclick="navigateTo('booking')">🎫 الحجز</button>
+                <button class="nav-btn" data-page="admin" onclick="openAdminGate()">🛡️ لوحة التحكم</button>
+            </div>
+            <div class="brand-mini" onclick="navigateTo('home')">
+                <span class="brand-word">PIONEER BUS</span>
+                <img src="PIONEER-logo.webp" alt="Pioneer Bus" class="nav-logo-img">
+            </div>
+        </div>
+    </nav>
+
+    <div class="page-wrapper">
+
+        <!-- ==================== الصفحة الرئيسية ==================== -->
+        <section id="page-home" class="page active">
+            <div class="hero-card glass">
+                <div class="hero-logo-box">
+                    <img src="PIONEER-logo.webp" alt="Pioneer Bus Logo" class="hero-logo">
+                </div>
+                <div class="live-pill"><span class="dot"></span> نقل جامعي منظم وموثوق</div>
+                <h1 class="hero-title">PIONEER BUS</h1>
+                <p class="hero-subtitle">رحلات يومية منتظمة للطلاب وأعضاء هيئة التدريس بتجربة حجز وتأكيد سريعة وعصرية.</p>
+
+                <div class="pills-row">
+                    <span class="feature-pill">🚌 رحلات يومية منتظمة</span>
+                    <span class="feature-pill">⚡ سرعة وكفاءة</span>
+                    <span class="feature-pill">🎓 خدمة طلابية مميزة</span>
+                    <span class="feature-pill">💳 أسعار مناسبة</span>
+                </div>
+
+                <div class="hero-actions">
+                    <button class="btn-primary" onclick="navigateTo('booking')">احجز مقعدك الآن</button>
+                    <button class="btn-secondary" onclick="scrollToServices()">استكشف الخدمات</button>
+                </div>
+            </div>
+
+            <div id="services-section" class="services-block">
+                <h2 class="section-heading">خدماتنا</h2>
+                <div class="services-grid">
+                    <div class="service-card glass">
+                        <div class="service-icon">🗓️</div>
+                        <h3>حجز وتأكيد الرحلات</h3>
+                        <p>سجّل بياناتك واختر الخط ومحطة الركوب وأيام الحضور بسهولة.</p>
+                        <button class="btn-primary full-w" onclick="navigateTo('booking')">احجز الآن</button>
+                    </div>
+                    <div class="service-card glass">
+                        <div class="service-icon">🏷️</div>
+                        <h3>أسعار الخطوط</h3>
+                        <p>اطلع على أسعار الخطوط المتاحة قبل إتمام الحجز أو الاشتراك.</p>
+                        <button class="btn-secondary full-w" onclick="openPricesModal()">شاهد الأسعار</button>
+                    </div>
+                    <div class="service-card glass">
+                        <div class="service-icon">💬</div>
+                        <h3>تواصل معنا عبر واتساب</h3>
+                        <p>فريق الدعم متاح للرد على استفساراتك وتنسيق المواعيد.</p>
+                       <a id="home-whatsapp-link" class="btn-primary full-w link-btn" href="https://wa.me/" target="_blank" rel="noopener">تواصل الآن</a>
+                    </div>
+                    <div class="service-card glass">
+                        <div class="service-icon">🎵</div>
+                        <h3>تابعنا على تيك توك</h3>
+                        <p>تابع أحدث التنبيهات والجداول والعروض الخاصة بالرحلات.</p>
+                       <a id="home-tiktok-link" class="btn-secondary full-w link-btn" href="https://www.tiktok.com/" target="_blank" rel="noopener">تابعنا</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== صفحة الحجز / التصويت ==================== -->
+        <section id="page-booking" class="page">
+            <div class="top-bar-action">
+                <button class="btn-ghost" onclick="navigateTo('home')">← رجوع للرئيسية</button>
+            </div>
+
+            <div class="booking-header glass">
+                <div class="booking-icon-badge">🚌</div>
+                <div>
+                    <h2>حجز وتأكيد رحلات الجامعة</h2>
+                    <p id="booking-date-label">جاري تحميل التاريخ...</p>
+                </div>
+            </div>
+
+            <!-- التبديل بين طالب وعضو هيئة التدريس -->
+            <div class="segment-switch glass">
+                <button id="seg-student" class="segment-btn active" onclick="setMemberType('طالب')">🎓 طالب</button>
+                <button id="seg-faculty" class="segment-btn" onclick="setMemberType('عضو هيئة التدريس')">👨‍🏫 عضو هيئة التدريس</button>
+            </div>
+
+            <!-- بانر الإغلاق لمدة 12 ساعة -->
+            <div id="closed-notice" class="closed-card glass hidden">
+                <h3>⛔ الحجز والتصويت متوقف مؤقتاً</h3>
+                <p>تم إيقاف التسجيل من لوحة التحكم، وسيُفتح تلقائياً في:</p>
+                <div id="reopen-countdown" class="reopen-chip">--</div>
+            </div>
+
+            <!-- نموذج الحجز -->
+            <form id="booking-form" class="booking-stack" onsubmit="handleBookingSubmit(event)">
+                <!-- بيانات الراكب -->
+                <div class="panel glass">
+                    <h3 class="panel-title">👤 بيانات الراكب</h3>
+
+                    <div id="student-only-fields">
+                        <div class="field">
+                            <label for="student-code">الكود الجامعي</label>
+                            <input type="text" id="student-code" placeholder="مثال: 24501123" oninput="tryAutofill()">
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label for="full-name">الاسم الرباعي <span class="req">*</span></label>
+                        <input type="text" id="full-name" placeholder="اكتب الاسم كما هو مسجل" oninput="tryAutofill()" required>
+                    </div>
+
+                    <div class="field">
+                        <label for="phone-number">رقم الهاتف <span class="req">*</span></label>
+                        <input type="tel" id="phone-number" placeholder="01XXXXXXXXX" required>
+                    </div>
+
+                    <div class="two-cols" id="extra-academic-cols">
+                        <div class="field">
+                            <label for="department">التخصص</label>
+                            <select id="department">
+                                <option value="">اختر التخصص</option>
+                                <option value="إدارة أعمال">إدارة أعمال</option>
+                                <option value="تمريض">تمريض</option>
+                                <option value="علاج طبيعي">علاج طبيعي</option>
+                               
+                            </select>
+                        </div>
+                        <div class="field" id="year-field-wrap">
+                            <label for="academic-year">السنة الدراسية</label>
+                            <select id="academic-year">
+                                <option value="">اختر السنة الدراسية</option>
+                                <option value="الفرقة الأولى">الفرقة الأولى</option>
+                                <option value="الفرقة الثانية">الفرقة الثانية</option>
+                                <option value="الفرقة الثالثة">الفرقة الثالثة</option>
+                                <option value="الفرقة الرابعة">الفرقة الرابعة</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- تفاصيل الرحلة -->
+                <div class="panel glass">
+                    <h3 class="panel-title">📍 تفاصيل الرحلة</h3>
+
+                    <div class="field">
+                        <label for="route-select">الخط <span class="req">*</span></label>
+                        <select id="route-select" onchange="onRouteChange()" required>
+                            <option value="">اختر الخط</option>
+                        </select>
+                    </div>
+
+                    <div class="field">
+                        <label for="stop-select">محطة الركوب <span class="req">*</span></label>
+                        <select id="stop-select" disabled required>
+                            <option value="">اختر الخط أولاً</option>
+                        </select>
+                    </div>
+
+                    <div class="two-cols">
+                        <div class="field">
+                            <label for="trip-date">تاريخ الرحلة <span class="req">*</span></label>
+                            <input type="date" id="trip-date" required>
+                        </div>
+                        <div class="field">
+                            <label for="subscription-type">الاشتراك</label>
+                            <select id="subscription-type">
+                                <option value="يومي">يومي</option>
+                                <option value="أسبوعي">أسبوعي</option>
+                                <option value="شهري">شهري</option>
+                                <option value="ترمي / جامعي">ترمي / جامعي</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label>أيام الحضور</label>
+                        <div class="days-row" id="days-container">
+                            <button type="button" class="day-chip" data-day="السبت" onclick="toggleDay(this)">السبت</button>
+                            <button type="button" class="day-chip" data-day="الأحد" onclick="toggleDay(this)">الأحد</button>
+                            <button type="button" class="day-chip" data-day="الاثنين" onclick="toggleDay(this)">الاثنين</button>
+                            <button type="button" class="day-chip" data-day="الثلاثاء" onclick="toggleDay(this)">الثلاثاء</button>
+                            <button type="button" class="day-chip" data-day="الأربعاء" onclick="toggleDay(this)">الأربعاء</button>
+                            <button type="button" class="day-chip" data-day="الخميس" onclick="toggleDay(this)">الخميس</button>
+                        </div>
+                    </div>
+
+            
+
+                <div id="booking-feedback" class="feedback-msg"></div>
+                <button type="submit" id="submit-booking-btn" class="btn-primary submit-lg">تأكيد الحجز 🚌</button>
+            </form>
+        </section>
+
+        <!-- ==================== شاشة باسورد لوحة التحكم ==================== -->
+        <section id="page-admin-gate" class="page">
+            <div class="gate-box glass">
+                <div class="shield-icon">🛡️</div>
+                <h2>لوحة التحكم</h2>
+                <p>PIONEER BUS — Admin Panel</p>
+                <div class="field text-right">
+                    <label for="admin-pass-input">كلمة المرور</label>
+                    <input type="password" id="admin-pass-input" placeholder="••••••••" onkeydown="if(event.key==='Enter') verifyAdminPass()">
+                </div>
+                <div id="gate-error" class="feedback-msg err"></div>
+                <button class="btn-primary full-w" onclick="verifyAdminPass()">🛡️ دخول</button>
+                <button class="btn-ghost mt-12" onclick="navigateTo('home')">→ العودة للصفحة الرئيسية</button>
+            </div>
+        </section>
+
+        <!-- ==================== لوحة التحكم الكاملة ==================== -->
+        <section id="page-admin" class="page">
+            <div class="admin-topbar glass">
+                <div class="admin-brand">
+                    <span class="shield-sm">🛡️</span>
+                    <strong>PIONEER BUS — لوحة التحكم</strong>
+                </div>
+                <button class="btn-ghost" onclick="logoutAdmin()">خروج →</button>
+            </div>
+
+            <!-- تبويبات لوحة التحكم -->
+            <div class="admin-tabs">
+                <button class="admin-tab active" data-atab="bookings" onclick="switchAdminTab('bookings')">📋 الحجوزات</button>
+                <button class="admin-tab" data-atab="students" onclick="switchAdminTab('students')">🎓 سجل الطلاب</button>
+                <button class="admin-tab" data-atab="faculty" onclick="switchAdminTab('faculty')">👨‍🏫 سجل أعضاء الهيئة</button>
+                <button class="admin-tab" data-atab="routes" onclick="switchAdminTab('routes')">🛣️ الخطوط والمحطات</button>
+                <button class="admin-tab" data-atab="prices" onclick="switchAdminTab('prices')">🏷️ الأسعار</button>
+				<button class="admin-tab" data-atab="lists" onclick="switchAdminTab('lists')">🗂️ إدارة القوائم</button>
+                <button class="admin-tab" data-atab="settings" onclick="switchAdminTab('settings')">⚙️ الإعدادات</button>
+            </div>
+
+            <!-- تبويب 1: الحجوزات -->
+            <div id="atab-bookings" class="admin-panel-section active">
+                <div class="stats-3">
+                    <div class="stat-box s-orange">
+                        <strong id="st-total">0</strong>
+                        <span>إجمالي الحجوزات</span>
+                    </div>
+                    <div class="stat-box s-blue">
+                        <strong id="st-students">0</strong>
+                        <span>حجز الطلاب</span>
+                    </div>
+                    <div class="stat-box s-ice">
+                        <strong id="st-faculty">0</strong>
+                        <span>حجز أعضاء هيئة التدريس</span>
+                    </div>
+                </div>
+
+                <div class="filter-bar glass">
+                    <input type="date" id="filter-date" onchange="renderBookings()">
+                    <input type="text" id="filter-search" placeholder="بحث بالاسم أو الكود الجامعي أو الهاتف..." oninput="renderBookings()">
+                </div>
+
+                <div class="export-bar">
+                    <span>تقرير الحجوزات:</span>
+                    <button class="btn-secondary btn-xs" onclick="window.print()">🖨️ طباعة</button>
+                    <button class="btn-secondary btn-xs" onclick="window.print()">📄 PDF</button>
+                    <button class="btn-secondary btn-xs" onclick="exportBookingsCSV()">📊 CSV</button>
+                </div>
+
+                <div id="bookings-list" class="records-list"></div>
+            </div>
+
+            <!-- تبويب 2: سجل الطلاب -->
+            <div id="atab-students" class="admin-panel-section">
+                <div class="panel glass">
+                    <h3 class="panel-title">➕ إضافة طالب جديد</h3>
+                    <div class="two-cols">
+                        <div class="field">
+                            <label>الاسم الرباعي</label>
+                            <input type="text" id="mem-student-name" placeholder="الاسم الرباعي">
+                        </div>
+                        <div class="field">
+                            <label>الكود الجامعي</label>
+                            <input type="text" id="mem-student-code" placeholder="الكود الجامعي">
+                        </div>
+                    </div>
+                    <div class="two-cols">
+                        <div class="field">
+                            <label>رقم الهاتف</label>
+                            <input type="tel" id="mem-student-phone" placeholder="01XXXXXXXXX">
+                        </div>
+                        <div class="field">
+                            <label>التخصص (اختياري)</label>
+                            <input type="text" id="mem-student-dept" placeholder="مثال: إدارة أعمال">
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label>السنة الدراسية (اختياري)</label>
+                        <input type="text" id="mem-student-year" placeholder="مثال: الفرقة الأولى">
+                    </div>
+                    <button class="btn-primary" onclick="addDirectoryMember('طالب')">+ إضافة</button>
+                </div>
+
+                <div class="panel glass">
+                    <h3 class="panel-title">الطلاب المسجلون</h3>
+                    <p class="hint-text">لما الطالب يكتب نفس الاسم أو الكود الجامعي في صفحة الحجز، بياناته بتتعبى تلقائياً.</p>
+                    <div id="students-dir-list" class="records-list"></div>
+                </div>
+            </div>
+
+            <!-- تبويب 3: سجل أعضاء الهيئة -->
+            <div id="atab-faculty" class="admin-panel-section">
+                <div class="panel glass">
+                    <h3 class="panel-title">➕ إضافة عضو هيئة تدريس</h3>
+                    <div class="two-cols">
+                        <div class="field">
+                            <label>الاسم الكامل</label>
+                            <input type="text" id="mem-faculty-name" placeholder="د. ...">
+                        </div>
+                        <div class="field">
+                            <label>رقم الهاتف</label>
+                            <input type="tel" id="mem-faculty-phone" placeholder="01XXXXXXXXX">
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label>القسم / التخصص (اختياري)</label>
+                        <input type="text" id="mem-faculty-dept" placeholder="القسم">
+                    </div>
+                    <button class="btn-primary" onclick="addDirectoryMember('عضو هيئة التدريس')">+ إضافة</button>
+                </div>
+
+                <div class="panel glass">
+                    <h3 class="panel-title">أعضاء هيئة التدريس المسجلون</h3>
+                    <div id="faculty-dir-list" class="records-list"></div>
+                </div>
+            </div>
+
+            <!-- تبويب 4: الخطوط والمحطات -->
+            <div id="atab-routes" class="admin-panel-section">
+                <div class="panel glass">
+                    <h3 class="panel-title">➕ إضافة خط جديد</h3>
+                    <div class="inline-add">
+                        <input type="text" id="new-route-name" placeholder="اسم الخط (مثال: سموحة، سيدي جابر...)">
+                        <button class="btn-primary" onclick="addRoute()">+ إضافة</button>
+                    </div>
+                </div>
+
+                <div class="panel glass">
+                    <h3 class="panel-title">الخطوط الحالية</h3>
+                    <div id="routes-list" class="records-list"></div>
+                </div>
+
+                <div class="panel glass">
+                    <h3 class="panel-title">➕ إضافة محطة ركوب جديدة</h3>
+                    <div class="inline-add-3">
+                        <input type="text" id="new-stop-name" placeholder="اسم المحطة (مثال: أمام المسجد...)">
+                        <select id="stop-route-select"></select>
+                        <button class="btn-primary" onclick="addStop()">+ إضافة</button>
+                    </div>
+                </div>
+
+                <div class="panel glass">
+                    <h3 class="panel-title">محطات الركوب الحالية</h3>
+                    <div id="stops-list" class="records-list"></div>
+                </div>
+            </div>
+
+            <!-- تبويب 5: الأسعار -->
+            <div id="atab-prices" class="admin-panel-section">
+                <div class="panel glass">
+                    <h3 class="panel-title">🏷️ أسعار الخطوط</h3>
+                    <p class="hint-text">حدد سعر الرحلة أو الاشتراك لكل خط، وهيظهر للركاب في صفحة الأسعار.</p>
+                    <div id="prices-list" class="records-list"></div>
+                </div>
+            </div>
+
+<!-- تبويب إدارة القوائم (الاشتراك / السنة الدراسية / الكلية) -->
+            <div id="atab-lists" class="admin-panel-section">
+                <div class="panel glass">
+                    <h3 class="panel-title">🗂️ إدارة القوائم المنسدلة</h3>
+                    <p class="hint-text">أي خيار تضيفه أو تحذفه هنا سيظهر فوراً في صفحة الحجز.</p>
+
+                    <div class="sub-tabs">
+                        <button class="sub-tab-btn active" data-cat="subscription" onclick="switchOptionCategory('subscription')">أنواع الاشتراك</button>
+                        <button class="sub-tab-btn" data-cat="academic_year" onclick="switchOptionCategory('academic_year')">السنوات الدراسية</button>
+                        <button class="sub-tab-btn" data-cat="department" onclick="switchOptionCategory('department')">الكليات / التخصصات</button>
+                    </div>
+
+                    <div class="inline-add" style="margin-bottom: 14px;">
+                        <input type="text" id="new-option-label" placeholder="اكتب الخيار الجديد...">
+                        <button class="btn-primary" onclick="addDropdownOption()">+ إضافة</button>
+                    </div>
+
+                    <div id="options-admin-list" class="records-list"></div>
+                </div>
+            </div>
+
+            <!-- تبويب الإعدادات -->
+			<div id="atab-settings" class="admin-panel-section">
+                <div class="panel glass voting-box">
+                    <div class="voting-flex">
+                        <div>
+                            <h3 class="panel-title">⏱️ التحكم في التصويت والحجز (12 ساعة)</h3>
+                            <p id="admin-voting-status-text" class="hint-text">الحالة: مفتوح الآن — لا يُغلق تلقائياً إلا بالزر، وإذا أُغلق يُفتح تلقائياً بعد 12 ساعة.</p>
+                        </div>
+                        <button id="admin-toggle-voting-btn" class="btn-danger" onclick="toggleVoting12Hours()">⛔ إيقاف التصويت</button>
+                    </div>
+                </div>
+
+            
+                <div class="panel glass">
+                    <h3 class="panel-title">🔐 تغيير كلمة مرور لوحة التحكم</h3>
+                    <div class="field">
+                        <label for="set-admin-password">كلمة المرور الجديدة</label>
+                        <input type="password" id="set-admin-password" placeholder="أدخل كلمة المرور الجديدة...">
+                    </div>
+                    <button class="btn-primary" onclick="saveAdminPassword()">💾 حفظ كلمة المرور</button>
+                </div>
+
+                <div class="panel glass">
+                    <h3 class="panel-title">🔗 روابط التواصل (واتساب وتيك توك)</h3>
+                    <div class="field">
+                        <label for="set-whatsapp">رابط واتساب</label>
+                        <input type="url" id="set-whatsapp" placeholder="https://wa.me/201XXXXXXXXX">
+                    </div>
+                    <div class="field">
+                        <label for="set-tiktok">رابط تيك توك</label>
+                        <input type="url" id="set-tiktok" placeholder="https://www.tiktok.com/@...">
+                    </div>
+                    <button class="btn-primary" onclick="saveSocialLinks()">💾 حفظ الروابط</button>
+                </div>
+            </div>
+            
+            
+           
+        </section>
+    </div>
+
+    <!-- نافذة الأسعار -->
+    <div id="prices-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closePricesModal()">
+        <div class="modal-card glass">
+            <div class="modal-head">
+                <h3>🏷️ أسعار الخطوط — PIONEER BUS</h3>
+                <button class="btn-ghost" onclick="closePricesModal()">✕</button>
+            </div>
+            <div id="public-prices-body" class="records-list"></div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
