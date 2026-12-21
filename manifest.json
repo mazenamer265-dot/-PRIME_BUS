@@ -1,0 +1,27 @@
+{
+  "name": "Pioneer Bus | رحلات الجامعة",
+  "short_name": "Pioneer Bus",
+  "description": "تطبيق حجز وتأكيد رحلات الجامعة للطلاب وأعضاء هيئة التدريس",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#060d1a",
+  "theme_color": "#14b8a6",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [
+    {
+      "src": "PIONEER-logo.webp",
+      "sizes": "192x192",
+      "type": "image/webp",
+      "purpose": "any"
+    },
+    {
+      "src": "PIONEER-logo.webp",
+      "sizes": "512x512",
+      "type": "image/webp",
+      "purpose": "any"
+    }
+  ]
+}
