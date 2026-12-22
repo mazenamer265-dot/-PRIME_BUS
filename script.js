@@ -1,9 +1,8 @@
-// ⚠️ حط بيانات مشروعك من Supabase هنا (من Project Settings -> API)
+// ⚠️ بيانات مشروعك من Supabase
 const SUPABASE_URL = 'https://njsqjmmztblacikcofrs.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_eDza1mYyTSSI_Rf3qztU6Q_gh5ap17S';
 
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
 
 let adminPassword = 'Amer1975';
 let currentMemberType = 'طالب';
@@ -15,6 +14,11 @@ let bookingsData = [];
 let membersData = [];
 let dropdownOptions = [];
 
+// حالة إغلاق الحجز المشتركة بين كل المستخدمين
+let bookingClosedState = false;
+let bookingClosedUntil = null;
+const LOCAL_BOOKING_LOCK_KEY = 'prime_bus_booking_closed_until';
+
 function getLocalTodayISO() {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -22,11 +26,169 @@ function getLocalTodayISO() {
 
 const todayISO = getLocalTodayISO();
 
-document.getElementById('booking-date-label').textContent = new Date().toLocaleDateString('ar-EG', {
-    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
-});
-document.getElementById('trip-date').value = todayISO;
-document.getElementById('filter-date').value = todayISO;
+const dateLabelEl = document.getElementById('booking-date-label');
+if (dateLabelEl) {
+    dateLabelEl.textContent = new Date().toLocaleDateString('ar-EG', {
+        weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+    });
+}
+const tripDateEl = document.getElementById('trip-date');
+if (tripDateEl) tripDateEl.value = todayISO;
+
+const filterDateEl = document.getElementById('filter-date');
+if (filterDateEl) filterDateEl.value = todayISO;
+
+// ==================== التحكم في إيقاف وفتح الحجز (على مستوى كل المستخدمين) ====================
+function syncBookingLockFromStorageFallback() {
+    const localUntil = Number(localStorage.getItem(LOCAL_BOOKING_LOCK_KEY) || 0);
+    if (localUntil && Date.now() < localUntil) {
+        bookingClosedState = true;
+        bookingClosedUntil = localUntil;
+    } else if (localUntil && Date.now() >= localUntil) {
+        localStorage.removeItem(LOCAL_BOOKING_LOCK_KEY);
+    }
+}
+
+async function isBookingClosed() {
+    // فحص أحدث حالة من Supabase حتى يطبق الإغلاق/الفتح فوراً على أي مستخدم
+    try {
+        const { data, error } = await supabaseClient
+            .from('system_settings')
+            .select('booking_closed, booking_closed_until')
+            .eq('id', 1)
+            .single();
+
+        if (!error && data) {
+            const now = Date.now();
+            const until = Number(data.booking_closed_until || 0);
+
+            if (data.booking_closed && (!until || now < until)) {
+                bookingClosedState = true;
+                bookingClosedUntil = until || null;
+                return true;
+            }
+
+            // لو انتهت مدة الـ 12 ساعة المحددة، افتح الحجز تلقائياً في قاعدة البيانات
+            if (data.booking_closed && until && now >= until) {
+                bookingClosedState = false;
+                bookingClosedUntil = null;
+                await supabaseClient
+                    .from('system_settings')
+                    .update({ booking_closed: false, booking_closed_until: null })
+                    .eq('id', 1);
+                return false;
+            }
+
+            bookingClosedState = false;
+            bookingClosedUntil = null;
+            return false;
+        }
+    } catch (_) {
+        // تجاهل خطأ الشبكة والاعتماد على الحالة الحالية أو localStorage
+    }
+
+    syncBookingLockFromStorageFallback();
+    if (bookingClosedUntil && Date.now() >= Number(bookingClosedUntil)) {
+        bookingClosedState = false;
+        bookingClosedUntil = null;
+        localStorage.removeItem(LOCAL_BOOKING_LOCK_KEY);
+    }
+    return Boolean(bookingClosedState);
+}
+
+function applyBookingLockUI(closed) {
+    const isClosed = Boolean(closed);
+
+    // تحديث زر الأدمن ("إيقاف الحجز" / "فتح الحجز")
+    const adminBtn = document.getElementById('admin-toggle-voting-btn');
+    if (adminBtn) {
+        adminBtn.textContent = isClosed ? '✅ فتح الحجز' : '⛔ إيقاف الحجز';
+    }
+
+    // تحديث نص الحالة إن وجد
+    const statusEl = document.getElementById('booking-status-label') || document.getElementById('voting-status-label');
+    if (statusEl) {
+        statusEl.textContent = isClosed
+            ? 'الحالة: الحجز مغلق حالياً في وجه المستخدمين'
+            : 'الحالة: الحجز متاح الآن للمستخدمين';
+    }
+
+    // تعطيل/تفعيل عناصر فورم الحجز وأزرار الإرسال
+    const bookingForm = document.getElementById('booking-form');
+    const submitButtons = document.querySelectorAll(
+        '#booking-form button[type="submit"], #submit-booking-btn, .submit-booking-btn'
+    );
+
+    submitButtons.forEach((btn) => {
+        btn.disabled = isClosed;
+        btn.style.opacity = isClosed ? '0.5' : '1';
+        btn.style.pointerEvents = isClosed ? 'none' : 'auto';
+    });
+
+    // إظهار أو إخفاء بانر تنبيه واضح للمستخدم داخل صفحة الحجز
+    let banner = document.getElementById('booking-closed-banner');
+    if (isClosed) {
+        if (!banner && bookingForm) {
+            banner = document.createElement('div');
+            banner.id = 'booking-closed-banner';
+            banner.style.cssText =
+                'background: rgba(239, 68, 68, 0.16); border: 1px solid #ef4444; color: #fecaca; padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; text-align: center; font-weight: bold;';
+            banner.textContent = '⛔ عذراً، تم إيقاف الحجز حالياً من الإدارة.';
+            bookingForm.prepend(banner);
+        }
+    } else if (banner) {
+        banner.remove();
+    }
+}
+
+async function refreshBookingLockState() {
+    const closed = await isBookingClosed();
+    applyBookingLockUI(closed);
+    return closed;
+}
+
+async function toggleBookingLock() {
+    const currentlyClosed = await isBookingClosed();
+    const nextClosed = !currentlyClosed;
+    const nextUntil = nextClosed ? Date.now() + (12 * 60 * 60 * 1000) : null;
+
+    try {
+        const { error } = await supabaseClient
+            .from('system_settings')
+            .update({
+                booking_closed: nextClosed,
+                booking_closed_until: nextUntil
+            })
+            .eq('id', 1);
+
+        if (error) {
+            // احتياط في حالة عدم إضافة الأعمدة بعد في Supabase
+            if (nextClosed) {
+                localStorage.setItem(LOCAL_BOOKING_LOCK_KEY, String(nextUntil));
+            } else {
+                localStorage.removeItem(LOCAL_BOOKING_LOCK_KEY);
+            }
+        } else {
+            localStorage.removeItem(LOCAL_BOOKING_LOCK_KEY);
+        }
+    } catch (_) {
+        if (nextClosed) {
+            localStorage.setItem(LOCAL_BOOKING_LOCK_KEY, String(nextUntil));
+        } else {
+            localStorage.removeItem(LOCAL_BOOKING_LOCK_KEY);
+        }
+    }
+
+    bookingClosedState = nextClosed;
+    bookingClosedUntil = nextUntil;
+    applyBookingLockUI(nextClosed);
+
+    alert(nextClosed ? '⛔ تم إيقاف الحجز لجميع المستخدمين' : '✅ تم فتح الحجز لجميع المستخدمين');
+}
+
+// إبقاء الاسم القديم متاحاً على window للتوافق مع أي استدعاء سابق
+window.toggleBookingLock = toggleBookingLock;
+window.toggleVoting12Hours = toggleBookingLock;
 
 // ==================== التنقل بين الصفحات ====================
 function navigateTo(pageName) {
@@ -78,10 +240,13 @@ function logoutAdmin() {
     navigateTo('home');
 }
 
-// ==================== الإعدادات (باسورد + واتساب + تيك توك) ====================
+// ==================== الإعدادات (باسورد + واتساب + تيك توك + حالة الحجز) ====================
 async function fetchSettings() {
     const { data } = await supabaseClient.from('system_settings').select('*').eq('id', 1).single();
-    if (!data) return;
+    if (!data) {
+        await refreshBookingLockState();
+        return;
+    }
 
     if (data.admin_password) adminPassword = data.admin_password;
 
@@ -97,6 +262,26 @@ async function fetchSettings() {
     const setTt = document.getElementById('set-tiktok');
     if (setWa) setWa.value = data.whatsapp_url || '';
     if (setTt) setTt.value = data.tiktok_url || '';
+
+    if (typeof data.booking_closed === 'boolean') {
+        const now = Date.now();
+        const until = Number(data.booking_closed_until || 0);
+        if (data.booking_closed && until && now >= until) {
+            bookingClosedState = false;
+            bookingClosedUntil = null;
+            await supabaseClient
+                .from('system_settings')
+                .update({ booking_closed: false, booking_closed_until: null })
+                .eq('id', 1);
+            applyBookingLockUI(false);
+        } else {
+            bookingClosedState = data.booking_closed;
+            bookingClosedUntil = until || null;
+            applyBookingLockUI(bookingClosedState);
+        }
+    } else {
+        await refreshBookingLockState();
+    }
 }
 
 async function saveAdminPassword() {
@@ -139,9 +324,13 @@ function populateBookingDropdowns() {
     const fill = (selectId, category, placeholder) => {
         const el = document.getElementById(selectId);
         if (!el) return;
+        const currentVal = el.value;
         const items = dropdownOptions.filter(o => o.category === category);
         el.innerHTML = `<option value="">${placeholder}</option>` +
             items.map(o => `<option value="${escapeHtml(o.label)}">${escapeHtml(o.label)}</option>`).join('');
+        if (currentVal && Array.from(el.options).some(opt => opt.value === currentVal)) {
+            el.value = currentVal;
+        }
     };
     fill('subscription-type', 'subscription', 'اختر نوع الاشتراك');
     fill('academic-year', 'academic_year', 'اختر السنة الدراسية');
@@ -202,6 +391,7 @@ async function fetchRoutesAndStops() {
 
 function populateBookingRouteSelects() {
     const routeSel = document.getElementById('route-select');
+    if (!routeSel) return;
     const prev = routeSel.value;
     routeSel.innerHTML = '<option value="">اختر الخط</option>' +
         routesData.map(r => `<option value="${escapeHtml(r.name)}" data-id="${r.id}">${escapeHtml(r.name)}</option>`).join('');
@@ -212,6 +402,7 @@ function populateBookingRouteSelects() {
 function onRouteChange() {
     const routeSel = document.getElementById('route-select');
     const stopSel = document.getElementById('stop-select');
+    if (!routeSel || !stopSel) return;
     const opt = routeSel.options[routeSel.selectedIndex];
     const routeId = opt ? Number(opt.getAttribute('data-id')) : null;
 
@@ -259,36 +450,17 @@ async function fetchMembers() {
     renderDirectoryLists();
 }
 
-function populateBookingDropdowns() {
-    const fill = (selectId, category, placeholder) => {
-        const el = document.getElementById(selectId);
-        if (!el) return;
-        const currentVal = el.value;
-        const items = dropdownOptions.filter(o => o.category === category);
-        el.innerHTML = `<option value="">${placeholder}</option>` +
-            items.map(o => `<option value="${escapeHtml(o.label)}">${escapeHtml(o.label)}</option>`).join('');
-        if (currentVal && Array.from(el.options).some(opt => opt.value === currentVal)) {
-            el.value = currentVal;
-        }
-    };
-    fill('subscription-type', 'subscription', 'اختر نوع الاشتراك');
-    fill('academic-year', 'academic_year', 'اختر السنة الدراسية');
-    fill('department', 'department', 'اختر الكلية / التخصص');
-}
-
 function setSelectSmartValue(selectId, rawValue) {
     const el = document.getElementById(selectId);
     const val = String(rawValue || '').trim();
     if (!el || !val) return;
 
-    // 1. مطابقة مباشرة
     const exactOpt = Array.from(el.options).find(opt => opt.value.trim() === val);
     if (exactOpt) {
         el.value = exactOpt.value;
         return;
     }
 
-    // 2. مطابقة مرنة (تجاهل الهمزات والـ ة/ه والمسافات الزائدة)
     const normalizeAr = s => s
         .replace(/[أإآا]/g, 'ا')
         .replace(/ى/g, 'ي')
@@ -304,7 +476,6 @@ function setSelectSmartValue(selectId, rawValue) {
         return;
     }
 
-    // 3. لو مش موجود في القائمة أضفه كخيار واختاره عشان ما يفضلش فاضي
     const customOpt = document.createElement('option');
     customOpt.value = val;
     customOpt.textContent = val;
@@ -330,10 +501,23 @@ function tryAutofill() {
     if (match.full_name && !name) document.getElementById('full-name').value = match.full_name;
 }
 
-// ==================== إرسال الحجز (بدون صورة دفع) ====================
+// ==================== إرسال الحجز ====================
 async function handleBookingSubmit(e) {
-    e.preventDefault();
+    if (e && typeof e.preventDefault === 'function') {
+        e.preventDefault();
+    }
+
     const fb = document.getElementById('booking-feedback');
+    const closedNow = await refreshBookingLockState();
+    if (closedNow) {
+        if (fb) {
+            fb.textContent = '⛔ الحجز مغلق حالياً من الإدارة';
+            fb.className = 'feedback-msg err';
+        }
+        alert('⛔ عذراً، الحجز مغلق حالياً ولا يمكن إرسال طلبات جديدة.');
+        return;
+    }
+
     const fullName = document.getElementById('full-name').value.trim();
     const phone = document.getElementById('phone-number').value.trim();
     const routeName = document.getElementById('route-select').value;
@@ -384,10 +568,12 @@ async function handleBookingSubmit(e) {
 // ==================== لوحة التحكم ====================
 async function syncPublicData() {
     await Promise.all([fetchSettings(), fetchRoutesAndStops(), fetchDropdownOptions(), fetchMembers()]);
+    await refreshBookingLockState();
 }
 
 async function syncAdminData() {
     await Promise.all([fetchSettings(), fetchRoutesAndStops(), fetchDropdownOptions(), fetchMembers(), fetchBookings()]);
+    await refreshBookingLockState();
 }
 
 function switchAdminTab(tabName) {
@@ -460,7 +646,7 @@ function exportBookingsCSV() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `pioneer-bus-bookings-${todayISO}.csv`;
+    a.download = `prime-bus-bookings-${todayISO}.csv`;
     a.click();
     URL.revokeObjectURL(url);
 }
@@ -499,6 +685,7 @@ function renderDirectoryLists() {
     const renderGroup = (type, targetId) => {
         const list = membersData.filter(m => m.member_type === type);
         const el = document.getElementById(targetId);
+        if (!el) return;
         if (!list.length) { el.innerHTML = '<div class="empty-box">لا يوجد مسجلون بعد</div>'; return; }
         el.innerHTML = list.map(m => `
             <div class="record-card">
@@ -556,35 +743,43 @@ async function updateRoutePrice(id, price) {
 
 function renderAdminRoutesAndPrices() {
     const rSel = document.getElementById('stop-route-select');
-    rSel.innerHTML = routesData.length
-        ? routesData.map(r => `<option value="${r.id}">${escapeHtml(r.name)}</option>`).join('')
-        : '<option value="">أضف خطاً أولاً</option>';
+    if (rSel) {
+        rSel.innerHTML = routesData.length
+            ? routesData.map(r => `<option value="${r.id}">${escapeHtml(r.name)}</option>`).join('')
+            : '<option value="">أضف خطاً أولاً</option>';
+    }
 
     const rList = document.getElementById('routes-list');
-    rList.innerHTML = routesData.length
-        ? routesData.map(r => `<div class="record-card"><strong>${escapeHtml(r.name)}</strong><button class="btn-danger btn-xs" onclick="deleteRoute(${r.id})">حذف</button></div>`).join('')
-        : '<div class="empty-box">لا توجد خطوط مضافة</div>';
+    if (rList) {
+        rList.innerHTML = routesData.length
+            ? routesData.map(r => `<div class="record-card"><strong>${escapeHtml(r.name)}</strong><button class="btn-danger btn-xs" onclick="deleteRoute(${r.id})">حذف</button></div>`).join('')
+            : '<div class="empty-box">لا توجد خطوط مضافة</div>';
+    }
 
     const sList = document.getElementById('stops-list');
-    sList.innerHTML = stopsData.length
-        ? stopsData.map(s => {
-            const rt = routesData.find(r => r.id === s.route_id);
-            return `<div class="record-card"><div><strong>${escapeHtml(s.name)}</strong> <span class="tag">${escapeHtml(rt ? rt.name : '')}</span></div><button class="btn-danger btn-xs" onclick="deleteStop(${s.id})">حذف</button></div>`;
-        }).join('')
-        : '<div class="empty-box">لا توجد محطات مضافة</div>';
+    if (sList) {
+        sList.innerHTML = stopsData.length
+            ? stopsData.map(s => {
+                const rt = routesData.find(r => r.id === s.route_id);
+                return `<div class="record-card"><div><strong>${escapeHtml(s.name)}</strong> <span class="tag">${escapeHtml(rt ? rt.name : '')}</span></div><button class="btn-danger btn-xs" onclick="deleteStop(${s.id})">حذف</button></div>`;
+            }).join('')
+            : '<div class="empty-box">لا توجد محطات مضافة</div>';
+    }
 
     const pList = document.getElementById('prices-list');
-    pList.innerHTML = routesData.length
-        ? routesData.map(r => `
-            <div class="record-card">
-                <strong>${escapeHtml(r.name)}</strong>
-                <div>
-                    <input type="number" min="0" class="price-row-input" value="${r.price || 0}" onchange="updateRoutePrice(${r.id}, this.value)">
-                    <span>جنيه</span>
+    if (pList) {
+        pList.innerHTML = routesData.length
+            ? routesData.map(r => `
+                <div class="record-card">
+                    <strong>${escapeHtml(r.name)}</strong>
+                    <div>
+                        <input type="number" min="0" class="price-row-input" value="${r.price || 0}" onchange="updateRoutePrice(${r.id}, this.value)">
+                        <span>جنيه</span>
+                    </div>
                 </div>
-            </div>
-        `).join('')
-        : '<div class="empty-box">أضف خطوطاً أولاً لتحديد أسعارها</div>';
+            `).join('')
+            : '<div class="empty-box">أضف خطوطاً أولاً لتحديد أسعارها</div>';
+    }
 }
 
 function openPricesModal() {
@@ -605,59 +800,21 @@ function escapeHtml(str) {
     }[m]));
 }
 
+// ربط زر إيقاف/فتح الحجز وتهيئة الحالة عند التحميل
+document.addEventListener('DOMContentLoaded', () => {
+    const btn = document.getElementById('admin-toggle-voting-btn');
+    if (btn) {
+        btn.removeAttribute('onclick');
+        btn.addEventListener('click', toggleBookingLock);
+    }
+    refreshBookingLockState();
+});
+
 // تشغيل أولي
 syncPublicData();
+
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch((err) => console.error('SW error:', err));
-  });
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch((err) => console.error('SW error:', err));
+    });
 }
-function toggleVoting12Hours() {
-  const closedUntil = localStorage.getItem('votingClosedUntil');
-  const now = Date.now();
-
-  if (closedUntil && Number(closedUntil) > now) {
-    // التصويت مغلق حالياً -> افتحه
-    localStorage.removeItem('votingClosedUntil');
-    alert('تم فتح التصويت والحجز بنجاح ✅');
-  } else {
-    // التصويت مفتوح -> أغلقه لمدة 12 ساعة
-    const twelveHours = 12 * 60 * 60 * 1000;
-    localStorage.setItem('votingClosedUntil', String(now + twelveHours));
-    alert('تم إيقاف التصويت لمدة 12 ساعة ⛔');
-  }
-
-  // لو عندك دالة بتحدث شكل الزر والنص، ناديها هنا، مثلاً:
-  // updateVotingUI();
-}
-function toggleVoting12Hours() {
-  const closedUntil = localStorage.getItem('votingClosedUntil');
-  const now = Date.now();
-  const btn = document.getElementById('admin-toggle-voting-btn');
-
-  if (closedUntil && Number(closedUntil) > now) {
-    localStorage.removeItem('votingClosedUntil');
-    if (btn) btn.textContent = '⛔ إيقاف الحجز';
-    alert('تم فتح الحجز ✅');
-  } else {
-    const twelveHours = 12 * 60 * 60 * 1000;
-    localStorage.setItem('votingClosedUntil', String(now + twelveHours));
-    if (btn) btn.textContent = '✅ فتح الحجز';
-    alert('تم إيقاف الحجز  ⛔');
-  }
-}
-
-window.toggleVoting12Hours = toggleVoting12Hours;
-
-document.addEventListener('DOMContentLoaded', () => {
-  const btn = document.getElementById('admin-toggle-voting-btn');
-  const closedUntil = localStorage.getItem('votingClosedUntil');
-
-  if (btn && closedUntil && Number(closedUntil) > Date.now()) {
-    btn.textContent = '✅ فتح الحجز ';
-  }
-
-  if (btn) {
-    btn.addEventListener('click', toggleVoting12Hours);
-  }
-});
