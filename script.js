@@ -377,7 +377,7 @@ async function handleBookingSubmit(e) {
     document.querySelectorAll('.day-chip').forEach(c => c.classList.remove('selected'));
     onRouteChange();
 
-    fb.textContent = '✅ تم تأكيد حجزك بنجاح في Pioneer Bus';
+    fb.textContent = '✅ تم تأكيد حجزك بنجاح في PRIME Bus';
     fb.className = 'feedback-msg ok';
 }
 
