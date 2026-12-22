@@ -854,20 +854,18 @@ function getFilteredBookingsForReport() {
 }
 
 function buildStationReportHTML(rows) {
-    // تجميع الحجوزات حسب: التاريخ + الخط + المحطة
+    // تجميع الحجوزات حسب: التاريخ + المحطة فقط
     const groups = new Map();
 
     rows.forEach(b => {
         const dateKey = b.trip_date || 'غير محدد';
-        const routeKey = b.route_name || 'غير محدد';
         const stopKey = b.stop_name || 'غير محدد';
-        const groupKey = `${dateKey}|||${routeKey}|||${stopKey}`;
+        const groupKey = `${dateKey}|||${stopKey}`;
 
         if (!groups.has(groupKey)) {
             groups.set(groupKey, {
                 date: dateKey,
                 dayName: getArabicDayName(dateKey),
-                route: routeKey,
                 stop: stopKey,
                 items: []
             });
@@ -875,16 +873,13 @@ function buildStationReportHTML(rows) {
         groups.get(groupKey).items.push(b);
     });
 
-    // ترتيب المجموعات: حسب التاريخ ثم الخط ثم المحطة
+    // ترتيب المجموعات: حسب التاريخ ثم المحطة
     const sortedGroups = Array.from(groups.values()).sort((a, b) => {
         if (a.date !== b.date) return a.date.localeCompare(b.date);
-        if (a.route !== b.route) return a.route.localeCompare(b.route, 'ar');
         return a.stop.localeCompare(b.stop, 'ar');
     });
 
-    // بناء صفحة مستقلة لكل مجموعة (يوم + محطة)
     const pagesHTML = sortedGroups.map((group, gIdx) => {
-        // ترتيب الأسماء أبجدياً جوه كل محطة
         group.items.sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'ar'));
 
         const studentsCount = group.items.filter(x => x.member_type === 'طالب').length;
@@ -913,8 +908,6 @@ function buildStationReportHTML(rows) {
                         <strong>التاريخ:</strong> ${escapeHtml(group.date)}
                     </div>
                     <div class="meta-line">
-                        <strong>الخط:</strong> ${escapeHtml(group.route)}
-                        &nbsp;|&nbsp;
                         <strong>المحطة:</strong> ${escapeHtml(group.stop)}
                     </div>
                     <div class="summary-line">
