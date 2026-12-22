@@ -886,3 +886,99 @@ body {
         grid-template-columns: 1fr;
     }
 }
+/* ==================== تنسيق متجاوب لأبعاد الموبايل ==================== */
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+html, body {
+    max-width: 100%;
+    overflow-x: hidden;
+    -webkit-text-size-adjust: 100%;
+}
+
+/* منع تكبير الصفحة تلقائياً عند الضغط على أي حقل في آيفون/أندرويد */
+input, select, textarea, button {
+    font-size: 16px;
+    max-width: 100%;
+}
+
+@media (max-width: 768px) {
+    .container,
+    .page,
+    .card,
+    .booking-card,
+    .admin-panel,
+    #booking-form,
+    #booking-closed-panel {
+        width: 100% !important;
+        max-width: 100% !important;
+        padding-left: 12px !important;
+        padding-right: 12px !important;
+    }
+
+    /* الهيدر وأزرار التنقل */
+    header,
+    .navbar,
+    .top-nav,
+    .nav-tabs {
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 10px 12px;
+    }
+
+    .nav-btn,
+    .admin-tab,
+    .sub-tab-btn {
+        flex: 1 1 auto;
+        text-align: center;
+        padding: 9px 10px;
+        font-size: 14px;
+    }
+
+    /* تحويل أي صفوف أو شبكات مزدوجة إلى عمود واحد واضح */
+    .form-row,
+    .grid-2,
+    .grid-3,
+    .stats-grid,
+    .segmented-control,
+    .days-grid {
+        display: grid !important;
+        grid-template-columns: 1fr !important;
+        gap: 10px !important;
+    }
+
+    /* أزرار الإرسال والتحكم بعرض كامل لسهولة اللمس */
+    button[type="submit"],
+    .btn-primary,
+    .btn-danger,
+    #admin-toggle-voting-btn {
+        width: 100%;
+        min-height: 44px;
+        padding: 10px 14px;
+    }
+
+    /* كروت الحجوزات والقوائم في الأدمن */
+    .record-card {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+        padding: 12px;
+    }
+
+    .record-sub {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+}
+
+@media (max-width: 400px) {
+    body {
+        font-size: 14px;
+    }
+
+    #booking-closed-panel {
+        padding: 18px 12px !important;
+    }
+}
