@@ -113,31 +113,44 @@ function applyBookingLockUI(closed) {
             : 'الحالة: الحجز متاح الآن للمستخدمين';
     }
 
-    // تعطيل/تفعيل عناصر فورم الحجز وأزرار الإرسال
     const bookingForm = document.getElementById('booking-form');
+    const bookingPage = document.getElementById('page-booking');
+
+    // إخفاء / إظهار محتوى فورم الحجز بالكامل
+    if (bookingForm) {
+        Array.from(bookingForm.children).forEach((child) => {
+            if (child.id === 'booking-closed-panel') return;
+            child.style.display = isClosed ? 'none' : '';
+        });
+    }
+
+    // تعطيل أزرار الإرسال كطبقة حماية إضافية
     const submitButtons = document.querySelectorAll(
         '#booking-form button[type="submit"], #submit-booking-btn, .submit-booking-btn'
     );
-
     submitButtons.forEach((btn) => {
         btn.disabled = isClosed;
-        btn.style.opacity = isClosed ? '0.5' : '1';
-        btn.style.pointerEvents = isClosed ? 'none' : 'auto';
     });
 
-    // إظهار أو إخفاء بانر تنبيه واضح للمستخدم داخل صفحة الحجز
-    let banner = document.getElementById('booking-closed-banner');
+    // إظهار أو إخفاء لوحة/رسالة إغلاق الحجز
+    let closedPanel = document.getElementById('booking-closed-panel');
+    const hostContainer = bookingForm || bookingPage;
+
     if (isClosed) {
-        if (!banner && bookingForm) {
-            banner = document.createElement('div');
-            banner.id = 'booking-closed-banner';
-            banner.style.cssText =
-                'background: rgba(239, 68, 68, 0.16); border: 1px solid #ef4444; color: #fecaca; padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; text-align: center; font-weight: bold;';
-            banner.textContent = '⛔ عذراً، تم إيقاف الحجز حالياً من الإدارة.';
-            bookingForm.prepend(banner);
+        if (!closedPanel && hostContainer) {
+            closedPanel = document.createElement('div');
+            closedPanel.id = 'booking-closed-panel';
+            closedPanel.style.cssText =
+                'background: rgba(127, 29, 29, 0.22); border: 1px solid #ef4444; color: #fecaca; padding: 24px 18px; border-radius: 14px; margin: 14px 0; text-align: center;';
+            closedPanel.innerHTML = `
+                <div style="font-size: 26px; margin-bottom: 8px;">⛔</div>
+                <div style="font-size: 18px; font-weight: bold; margin-bottom: 6px;">الحجز مغلق حالياً</div>
+                <div style="font-size: 14px; opacity: 0.9;">تم إيقاف استقبال طلبات الحجز مؤقتاً من إدارة PRIME BUS. يرجى المحاولة لاحقاً.</div>
+            `;
+            hostContainer.prepend(closedPanel);
         }
-    } else if (banner) {
-        banner.remove();
+    } else if (closedPanel) {
+        closedPanel.remove();
     }
 }
 
