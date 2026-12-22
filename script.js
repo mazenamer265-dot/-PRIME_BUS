@@ -630,3 +630,34 @@ function toggleVoting12Hours() {
   // لو عندك دالة بتحدث شكل الزر والنص، ناديها هنا، مثلاً:
   // updateVotingUI();
 }
+function toggleVoting12Hours() {
+  const closedUntil = localStorage.getItem('votingClosedUntil');
+  const now = Date.now();
+  const btn = document.getElementById('admin-toggle-voting-btn');
+
+  if (closedUntil && Number(closedUntil) > now) {
+    localStorage.removeItem('votingClosedUntil');
+    if (btn) btn.textContent = '⛔ إيقاف الحجز';
+    alert('تم فتح الحجز ✅');
+  } else {
+    const twelveHours = 12 * 60 * 60 * 1000;
+    localStorage.setItem('votingClosedUntil', String(now + twelveHours));
+    if (btn) btn.textContent = '✅ فتح الحجز';
+    alert('تم إيقاف الحجز  ⛔');
+  }
+}
+
+window.toggleVoting12Hours = toggleVoting12Hours;
+
+document.addEventListener('DOMContentLoaded', () => {
+  const btn = document.getElementById('admin-toggle-voting-btn');
+  const closedUntil = localStorage.getItem('votingClosedUntil');
+
+  if (btn && closedUntil && Number(closedUntil) > Date.now()) {
+    btn.textContent = '✅ فتح الحجز ';
+  }
+
+  if (btn) {
+    btn.addEventListener('click', toggleVoting12Hours);
+  }
+});
