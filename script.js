@@ -612,3 +612,21 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch((err) => console.error('SW error:', err));
   });
 }
+function toggleVoting12Hours() {
+  const closedUntil = localStorage.getItem('votingClosedUntil');
+  const now = Date.now();
+
+  if (closedUntil && Number(closedUntil) > now) {
+    // التصويت مغلق حالياً -> افتحه
+    localStorage.removeItem('votingClosedUntil');
+    alert('تم فتح التصويت والحجز بنجاح ✅');
+  } else {
+    // التصويت مفتوح -> أغلقه لمدة 12 ساعة
+    const twelveHours = 12 * 60 * 60 * 1000;
+    localStorage.setItem('votingClosedUntil', String(now + twelveHours));
+    alert('تم إيقاف التصويت لمدة 12 ساعة ⛔');
+  }
+
+  // لو عندك دالة بتحدث شكل الزر والنص، ناديها هنا، مثلاً:
+  // updateVotingUI();
+}
