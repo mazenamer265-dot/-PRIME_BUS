@@ -831,7 +831,7 @@ if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('./sw.js').catch((err) => console.error('SW error:', err));
     });
 }
-// ==================== تقرير الطباعة والـ PDF (ورقة مستقلة لكل يوم ولكل محطة) ====================
+// ==================== تقرير الطباعة والـ PDF (ورقة مستقلة لكل يوم ولكل خط) ====================
 function getArabicDayName(isoDate) {
     if (!isoDate) return 'غير محدد';
     const [y, m, d] = isoDate.split('-').map(Number);
@@ -853,30 +853,30 @@ function getFilteredBookingsForReport() {
     });
 }
 
-function buildStationReportHTML(rows) {
-    // تجميع الحجوزات حسب: التاريخ + المحطة فقط
+function buildRouteReportHTML(rows) {
+    // تجميع الحجوزات حسب: التاريخ + الخط فقط
     const groups = new Map();
 
     rows.forEach(b => {
         const dateKey = b.trip_date || 'غير محدد';
-        const stopKey = b.stop_name || 'غير محدد';
-        const groupKey = `${dateKey}|||${stopKey}`;
+        const routeKey = b.route_name || 'غير محدد';
+        const groupKey = `${dateKey}|||${routeKey}`;
 
         if (!groups.has(groupKey)) {
             groups.set(groupKey, {
                 date: dateKey,
                 dayName: getArabicDayName(dateKey),
-                stop: stopKey,
+                route: routeKey,
                 items: []
             });
         }
         groups.get(groupKey).items.push(b);
     });
 
-    // ترتيب المجموعات: حسب التاريخ ثم المحطة
+    // ترتيب المجموعات: حسب التاريخ ثم الخط
     const sortedGroups = Array.from(groups.values()).sort((a, b) => {
         if (a.date !== b.date) return a.date.localeCompare(b.date);
-        return a.stop.localeCompare(b.stop, 'ar');
+        return a.route.localeCompare(b.route, 'ar');
     });
 
     const pagesHTML = sortedGroups.map((group, gIdx) => {
@@ -901,14 +901,14 @@ function buildStationReportHTML(rows) {
         return `
             <section class="report-page">
                 <div class="report-header">
-                    <div class="brand">PRIME BUS — كشف ركاب المحطة</div>
+                    <div class="brand">PRIME BUS — كشف ركاب الخط</div>
                     <div class="meta-line">
                         <strong>اليوم:</strong> ${escapeHtml(group.dayName)}
                         &nbsp;|&nbsp;
                         <strong>التاريخ:</strong> ${escapeHtml(group.date)}
                     </div>
                     <div class="meta-line">
-                        <strong>المحطة:</strong> ${escapeHtml(group.stop)}
+                        <strong>الخط:</strong> ${escapeHtml(group.route)}
                     </div>
                     <div class="summary-line">
                         إجمالي الحجوزات: <strong>${group.items.length}</strong>
@@ -1060,7 +1060,7 @@ function openBookingsReportWindow(autoPrint = true) {
         return;
     }
 
-    const reportHTML = buildStationReportHTML(rows);
+    const reportHTML = buildRouteReportHTML(rows);
     const win = window.open('', '_blank');
     if (!win) {
         alert('يرجى السماح بالنوافذ المنبثقة (Pop-ups) لفتح التقرير.');
