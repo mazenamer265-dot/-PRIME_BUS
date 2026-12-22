@@ -1,6 +1,6 @@
 {
-  "name": "Pioneer Bus | رحلات الجامعة",
-  "short_name": "Pioneer Bus",
+"name": "Prime Bus | رحلات الجامعة",
+"short_name": "Prime Bus",
   "description": "تطبيق حجز وتأكيد رحلات الجامعة للطلاب وأعضاء هيئة التدريس",
   "start_url": "./index.html",
   "scope": "./",
