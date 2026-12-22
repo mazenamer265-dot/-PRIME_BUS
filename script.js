@@ -831,3 +831,270 @@ if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('./sw.js').catch((err) => console.error('SW error:', err));
     });
 }
+// ==================== تقرير الطباعة والـ PDF (ورقة مستقلة لكل يوم ولكل محطة) ====================
+function getArabicDayName(isoDate) {
+    if (!isoDate) return 'غير محدد';
+    const [y, m, d] = isoDate.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    return dt.toLocaleDateString('ar-EG', { weekday: 'long' });
+}
+
+function getFilteredBookingsForReport() {
+    const dateVal = document.getElementById('filter-date')?.value || '';
+    const q = (document.getElementById('filter-search')?.value || '').trim().toLowerCase();
+
+    return bookingsData.filter(b => {
+        const matchDate = !dateVal || b.trip_date === dateVal;
+        const matchQ = !q ||
+            (b.full_name && b.full_name.toLowerCase().includes(q)) ||
+            (b.student_code && b.student_code.toLowerCase().includes(q)) ||
+            (b.phone && b.phone.toLowerCase().includes(q));
+        return matchDate && matchQ;
+    });
+}
+
+function buildStationReportHTML(rows) {
+    // تجميع الحجوزات حسب: التاريخ + الخط + المحطة
+    const groups = new Map();
+
+    rows.forEach(b => {
+        const dateKey = b.trip_date || 'غير محدد';
+        const routeKey = b.route_name || 'غير محدد';
+        const stopKey = b.stop_name || 'غير محدد';
+        const groupKey = `${dateKey}|||${routeKey}|||${stopKey}`;
+
+        if (!groups.has(groupKey)) {
+            groups.set(groupKey, {
+                date: dateKey,
+                dayName: getArabicDayName(dateKey),
+                route: routeKey,
+                stop: stopKey,
+                items: []
+            });
+        }
+        groups.get(groupKey).items.push(b);
+    });
+
+    // ترتيب المجموعات: حسب التاريخ ثم الخط ثم المحطة
+    const sortedGroups = Array.from(groups.values()).sort((a, b) => {
+        if (a.date !== b.date) return a.date.localeCompare(b.date);
+        if (a.route !== b.route) return a.route.localeCompare(b.route, 'ar');
+        return a.stop.localeCompare(b.stop, 'ar');
+    });
+
+    // بناء صفحة مستقلة لكل مجموعة (يوم + محطة)
+    const pagesHTML = sortedGroups.map((group, gIdx) => {
+        // ترتيب الأسماء أبجدياً جوه كل محطة
+        group.items.sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'ar'));
+
+        const studentsCount = group.items.filter(x => x.member_type === 'طالب').length;
+        const facultyCount = group.items.filter(x => x.member_type === 'عضو هيئة التدريس').length;
+
+        const rowsHTML = group.items.map((b, idx) => `
+            <tr>
+                <td class="num">${idx + 1}</td>
+                <td class="name">${escapeHtml(b.full_name || '—')}</td>
+                <td>${escapeHtml(b.member_type || '—')}</td>
+                <td>${escapeHtml(b.student_code || '—')}</td>
+                <td dir="ltr">${escapeHtml(b.phone || '—')}</td>
+                <td>${escapeHtml(b.department || '—')}</td>
+                <td>${escapeHtml(b.academic_year || '—')}</td>
+                <td>${escapeHtml(b.subscription_type || '—')}</td>
+            </tr>
+        `).join('');
+
+        return `
+            <section class="report-page">
+                <div class="report-header">
+                    <div class="brand">PRIME BUS — كشف ركاب المحطة</div>
+                    <div class="meta-line">
+                        <strong>اليوم:</strong> ${escapeHtml(group.dayName)}
+                        &nbsp;|&nbsp;
+                        <strong>التاريخ:</strong> ${escapeHtml(group.date)}
+                    </div>
+                    <div class="meta-line">
+                        <strong>الخط:</strong> ${escapeHtml(group.route)}
+                        &nbsp;|&nbsp;
+                        <strong>المحطة:</strong> ${escapeHtml(group.stop)}
+                    </div>
+                    <div class="summary-line">
+                        إجمالي الحجوزات: <strong>${group.items.length}</strong>
+                        (${studentsCount} طالب • ${facultyCount} هيئة تدريس)
+                    </div>
+                </div>
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>م</th>
+                            <th>الاسم الرباعي</th>
+                            <th>الصفة</th>
+                            <th>الكود الجامعي</th>
+                            <th>رقم الهاتف</th>
+                            <th>الكلية / التخصص</th>
+                            <th>السنة</th>
+                            <th>نوع الاشتراك</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${rowsHTML}
+                    </tbody>
+                </table>
+
+                <div class="report-footer">
+                    صفحة ${gIdx + 1} من ${sortedGroups.length}
+                </div>
+            </section>
+        `;
+    }).join('');
+
+    return `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>تقرير حجوزات PRIME BUS</title>
+    <style>
+        @page {
+            size: A4 portrait;
+            margin: 12mm;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: Arial, Tahoma, sans-serif;
+            margin: 0;
+            padding: 0;
+            color: #0f172a;
+            background: #ffffff;
+        }
+        .report-page {
+            page-break-after: always;
+            break-after: page;
+            padding: 6px 2px;
+        }
+        .report-page:last-child {
+            page-break-after: auto;
+            break-after: auto;
+        }
+        .report-header {
+            text-align: center;
+            border: 2px solid #0f172a;
+            border-radius: 6px;
+            padding: 12px 10px;
+            margin-bottom: 14px;
+            background: #f8fafc;
+        }
+        .brand {
+            font-size: 19px;
+            font-weight: bold;
+            margin-bottom: 6px;
+        }
+        .meta-line {
+            font-size: 15px;
+            margin-top: 4px;
+        }
+        .summary-line {
+            font-size: 13px;
+            margin-top: 6px;
+            color: #334155;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+        th, td {
+            border: 1px solid #334155;
+            padding: 7px 6px;
+            text-align: center;
+            vertical-align: middle;
+        }
+        th {
+            background: #e2e8f0;
+            font-weight: bold;
+            color: #0f172a;
+        }
+        tbody tr:nth-child(even) {
+            background: #f8fafc;
+        }
+        td.name {
+            text-align: right;
+            font-weight: 600;
+        }
+        td.num {
+            width: 34px;
+        }
+        .report-footer {
+            margin-top: 12px;
+            text-align: center;
+            font-size: 11px;
+            color: #64748b;
+        }
+        .no-print {
+            text-align: center;
+            padding: 10px;
+            background: #0f172a;
+            color: #fff;
+            margin-bottom: 12px;
+        }
+        .no-print button {
+            padding: 8px 18px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            border: none;
+            border-radius: 6px;
+            background: #14b8a6;
+            color: #0f172a;
+        }
+        @media print {
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+    <div class="no-print">
+        <button onclick="window.print()">🖨️ طباعة / حفظ كـ PDF</button>
+    </div>
+    ${pagesHTML}
+</body>
+</html>`;
+}
+
+function openBookingsReportWindow(autoPrint = true) {
+    const rows = getFilteredBookingsForReport();
+    if (!rows.length) {
+        alert('لا توجد حجوزات للطباعة حسب الفلتر الحالي.');
+        return;
+    }
+
+    const reportHTML = buildStationReportHTML(rows);
+    const win = window.open('', '_blank');
+    if (!win) {
+        alert('يرجى السماح بالنوافذ المنبثقة (Pop-ups) لفتح التقرير.');
+        return;
+    }
+
+    win.document.open();
+    win.document.write(reportHTML);
+    win.document.close();
+
+    if (autoPrint) {
+        win.onload = () => {
+            setTimeout(() => {
+                win.focus();
+                win.print();
+            }, 300);
+        };
+    }
+}
+
+function printBookingsReport() {
+    openBookingsReportWindow(true);
+}
+
+function exportBookingsPDF() {
+    openBookingsReportWindow(true);
+}
+
+window.printBookingsReport = printBookingsReport;
+window.exportBookingsPDF = exportBookingsPDF;
